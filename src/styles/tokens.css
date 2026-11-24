@@ -1,0 +1,70 @@
+/* ─── Design Tokens — POS Restaurante ─────────────────────────────────── */
+
+:root {
+  /* Superficies y fondos */
+  --bg: #F2EDE6;
+  --surface: #FDFAF7;
+  --border: #DDD5CA;
+  --border-strong: #C4B9AD;
+
+  /* Texto */
+  --dark: #2C1F14;
+  --mid: #6B5244;
+  --muted: #9E8A7C;
+
+  /* Acento principal (naranja cálido) */
+  --accent: #B85833;
+  --accent-dim: #FAF0EA;
+
+  /* Estados */
+  --green: #3A7554;
+  --green-dim: #E6F2EC;
+  --red: #A83028;
+  --red-dim: #FAE9E8;
+  --amber: #9A6018;
+  --amber-dim: #FBF2E2;
+
+  /* Barra superior (marrón oscuro) */
+  --topbar-bg: #1E0E06;
+  --topbar-border: #3A200E;
+  --topbar-text: #F5EDE4;
+  --topbar-text-dim: #9E8070;
+  --topbar-divider: #5A3020;
+
+  /* Headers de panel */
+  --panel-brown: #5C3320;
+  --panel-brown-border: #7A4828;
+  --panel-brown-text: #F5C9A8;
+  --panel-brown-text-light: #FEF0E4;
+  --panel-brown-text-dim: #D4A882;
+
+  --panel-green: #3A5740;
+  --panel-green-border: #2A4030;
+  --panel-green-text: #A8D4B8;
+  --panel-green-text-light: #EAF4EE;
+  --panel-green-text-dim: #C8E6D0;
+
+  --panel-blue: #243552;
+  --panel-blue-border: #1A2840;
+  --panel-blue-text: #8AAAD4;
+  --panel-blue-text-light: #C0D0E8;
+
+  --panel-blue-dark: #1E3A5F;
+  --panel-blue-dark-border: #14284A;
+}
+
+/* ─── Tipografía utilitaria ───────────────────────────────────────────── */
+
+.num { font-variant-numeric: tabular-nums; }
+.mono { font-family: 'JetBrains Mono', monospace; }
+
+/* ─── Scrollbar ────────────────────────────────────────────────────────── */
+
+.scroll-hide { scrollbar-width: none; }
+.scroll-hide::-webkit-scrollbar { display: none; }
+
+/* ─── Botones: transiciones por defecto ────────────────────────────────── */
+
+button {
+  transition: background 120ms, color 120ms, border-color 120ms;
+}
