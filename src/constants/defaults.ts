@@ -40,18 +40,8 @@ export const DEFAULT_CONFIG: Config = {
 }
 
 export const DEFAULT_MENU: MenuItem[] = [
-  { id: 'e1', name: 'Bruschetta al tomate',   category: 'Entradas',    price: 8.50,  photo: '', available: true },
-  { id: 'e2', name: 'Tabla de quesos',         category: 'Entradas',    price: 14.00, photo: '', available: true },
-  { id: 'e3', name: 'Calamares fritos',        category: 'Entradas',    price: 11.00, photo: '', available: true },
-  { id: 'p1', name: 'Risotto de champiñones',  category: 'Principales', price: 18.00, photo: '', available: true },
-  { id: 'p2', name: 'Pollo a la plancha',      category: 'Principales', price: 16.50, photo: '', available: true },
-  { id: 'p3', name: 'Salmón al horno',         category: 'Principales', price: 22.00, photo: '', available: true },
-  { id: 'p4', name: 'Pasta carbonara',         category: 'Principales', price: 15.00, photo: '', available: true },
-  { id: 'b1', name: 'Café americano',          category: 'Bebidas',     price: 3.00,  photo: '', available: true },
-  { id: 'b2', name: 'Cappuccino',              category: 'Bebidas',     price: 4.00,  photo: '', available: true },
-  { id: 'b3', name: 'Vino tinto — copa',       category: 'Bebidas',     price: 7.00,  photo: '', available: true },
-  { id: 'd1', name: 'Tiramisú',                category: 'Postres',     price: 8.00,  photo: '', available: true },
-  { id: 'd2', name: 'Brownie con helado',      category: 'Postres',     price: 9.00,  photo: '', available: true },
+  { id: 'e1', name: 'Sample',   category: 'Appetizers',    price: 8.50,  photo: '', available: true },
+  
 ]
 
 export const STATUS_META: Record<TableStatus, { label: string; color: string; bg: string }> = {

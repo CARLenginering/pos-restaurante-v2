@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react'
 import developerLogo from '@/assets/developer-logo.png'
 import { printKitchenTicket, printCustomerBill } from '@/lib/printer'
 import { useSupabaseTables } from '@/hooks/useSupabaseTables'
+import { useSupabaseSales } from '@/hooks/useSupabaseSales'
+import { useSupabaseMenu } from '@/hooks/useSupabaseMenu'
+import { useOnlineStatus } from '@/hooks/useOnlineStatus'
+import { useSupabaseProviders } from '@/hooks/useSupabaseProviders'
 import type {
   Config,
   Expense,
@@ -14,8 +18,6 @@ import type {
 } from '@/types'
 import {
   DEFAULT_CONFIG,
-  DEFAULT_MENU,
-  DEFAULT_PROVIDERS,
   makeTables,
   tableLabel,
 } from '@/constants'
@@ -23,12 +25,12 @@ import { usePersistedState, useClock, formatTime, formatDate, clearPersistedStat
 import {
   localeFromLanguage,
   nowStr,
-  uid,
   orderTotal,
   calculateTaxBreakdown,
   getTranslations,
   addItemToOrder,
   changeItemQty,
+  generateUUID,
   removeItemFromOrder,
   supabase,
 } from '@/lib'
@@ -44,6 +46,7 @@ import { MenuManageSection } from '@/sections/MenuManage'
 import { EgresosSection } from '@/sections/Egresos'
 import { EstadisticasSection } from '@/sections/Estadisticas'
 import { PrincipalSection } from '@/sections/Principal'
+import { CloudStatus } from '@/components'
 
 /** Qué sección requiere qué permiso de seguridad */
 const SECTION_PERMISSION: Record<Section, keyof Config['security'] | null> = {
@@ -56,18 +59,11 @@ const SECTION_PERMISSION: Record<Section, keyof Config['security'] | null> = {
 
 export default function App() {
   const [config, setConfig] = usePersistedState<Config>('config', DEFAULT_CONFIG)
-  const [menuItems, setMenuItems] = usePersistedState<MenuItem[]>(
-    'menuItems',
-    DEFAULT_MENU,
-  )
   const isPro = true
+  const { menuItems, updateMenu: setMenuItems } = useSupabaseMenu(config.tenantId, isPro)
   const { tables, updateTables: setTables, } = useSupabaseTables(config.tenantId, config.tableCount,isPro)
-  const [sales, setSales] = usePersistedState<Sale[]>('sales', [])
-  const [expenses, setExpenses] = usePersistedState<Expense[]>('expenses', [])
-  const [providers, setProviders] = usePersistedState<Provider[]>(
-    'providers',
-    DEFAULT_PROVIDERS,
-  )
+  const { sales, expenses, addSale, addExpense, clearSales, clearExpenses } = useSupabaseSales(config.tenantId, isPro)
+  const { providers, updateProviders: setProviders } = useSupabaseProviders(config.tenantId, isPro)
 
   const [section, setSection] = useState<Section>('Principal')
   const [selectedId, setSelectedId] = useState<number>(1)
@@ -135,6 +131,45 @@ export default function App() {
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.tableCount])
+// Dentro del componente App:
+const isOnline = useOnlineStatus()
+useEffect(() => {
+  // Si estamos online, somos Pro, y hay algo pendiente...
+  if (isOnline && isPro) {
+    const hasPendingMenu = localStorage.getItem('pos-restaurante:menuPendingSync')
+    
+    if (hasPendingMenu === 'true') {
+      console.log('🔄 Detectados cambios pendientes en el menú. Sincronizando...')
+      // Forzamos un guardado (esto subirá el menú actual del localStorage)
+      setMenuItems(menuItems) 
+    }
+  }
+}, [isOnline, isPro, menuItems, setMenuItems])
+useEffect(() => {
+  const syncPendingData = async () => {
+    if (!isPro || !isOnline) return
+
+    // Sincronizar ventas locales
+    const localSales = JSON.parse(localStorage.getItem('pos-restaurante:sales') || '[]')
+    if (localSales.length > 0) {
+      console.log('Sincronizando ventas pendientes...')
+      const payload = localSales.map((s: Sale) => ({
+        id: s.id,
+        tenant_id: config.tenantId,
+        table_label: s.tableLabel,
+        subtotal: s.subtotal,
+        tax_amount: s.taxAmount,
+        tip_amount: s.tipAmount,
+        total: s.total,
+        method: s.method,
+        lines: s.lines || [],
+      }))
+      await supabase.from('sales').upsert(payload, { onConflict: 'id' })
+    }
+  }
+
+  syncPendingData()
+}, [isOnline, isPro, config.tenantId])
 
   
 
@@ -211,6 +246,7 @@ export default function App() {
   }
 
   /* ─── Pago ────────────────────────────────────────────────────────── */
+  // Genera un UUID v4 compatible con Supabase (funciona en Windows, Android y red local)
 
   const pay = (method: string, tipEnabled: boolean, tipRate: number) => {
     if (activeOrder.length === 0) return
@@ -222,7 +258,7 @@ export default function App() {
     const total = breakdown.total + tipAmount
 
     const sale: Sale = {
-      id: uid(),
+      id: generateUUID(),
       tableLabel: target,
       subtotal,
       taxAmount: breakdown.taxAmount,
@@ -237,7 +273,7 @@ export default function App() {
       })),
     }
 
-    setSales(prev => [...prev, sale])
+    addSale(sale)
     setPaid(total)
 
     // 🔥 ABRIR CAJÓN SI ES EFECTIVO
@@ -275,17 +311,30 @@ export default function App() {
 
   /* ─── Egresos ─────────────────────────────────────────────────────── */
 
-  const handleAddExpense = (expense: Expense, newProvider?: Provider) => {
-    setExpenses(prev => [...prev, expense])
-    if (newProvider) {
-      setProviders(prev => [...prev, newProvider])
+     const handleAddExpense = (expense: Expense, newProvider?: Provider) => {
+    // 1. Forzamos a que el egreso tenga un UUID válido para Supabase
+    const validExpense = { 
+      ...expense, 
+      id: generateUUID() 
     }
+
+    addExpense(validExpense)
+
+    // 2. Si hay un proveedor nuevo, también le forzamos un UUID
+    if (newProvider) {
+      const validProvider = {
+        ...newProvider,
+        id: generateUUID()
+      }
+      setProviders([...providers, validProvider])
+    }
+    
     toast(t.actions.saved, 'success')
   }
 
     const handleCloseRegister = () => {
-    setSales([])
-    setExpenses([])
+    clearSales()
+    clearExpenses()
     toast(t.stats.closeRegister, 'success')
     
     // Abrir cajón al cerrar caja
@@ -494,6 +543,7 @@ const handleConfirmItemsPrinted = (itemIds: string[]) => {
         timeStr={formatTime(now, locale)}
         dateStr={formatDate(now, locale)}
         language={config.language}
+        isPro={isPro} 
       />
 
       {section === 'Principal' && (
@@ -605,6 +655,7 @@ function TopBar({
   timeStr,
   dateStr,
   language,
+  isPro,
 }: {
   section: Section
   onSectionChange: (s: Section) => void
@@ -613,6 +664,7 @@ function TopBar({
   timeStr: string
   dateStr: string
   language: string
+  isPro: boolean
 }) {
   const HEADER_H = 64 // altura del header
 
@@ -689,9 +741,9 @@ function TopBar({
           {businessName}
         </div>
       </div>
-
+      <CloudStatus isPro={isPro} />
       {/* Derecha: hora + fecha */}
-            {/* Derecha: hora + fecha */}
+       
       <div
         className="num"
         style={{

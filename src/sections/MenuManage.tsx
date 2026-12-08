@@ -1,6 +1,6 @@
 import { useState, useRef, type ReactNode, type Dispatch, type SetStateAction } from 'react'
 import type { MenuItem } from '@/types'
-import { formatCurrency, uid, getTranslations } from '@/lib'
+import { formatCurrency,getTranslations, generateUUID } from '@/lib'
 import {
   Button,
   Input,
@@ -9,6 +9,8 @@ import {
   IconCheck,
   IconX,
   IconClose,
+  IconEye,    // 👈 NUEVO
+  IconEyeOff
 } from '@/components'
 
 interface MenuManageSectionProps {
@@ -45,11 +47,12 @@ export function MenuManageSection({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const t = getTranslations(language)
 
-  const categories = [...new Set(items.map(i => i.category))].filter(Boolean)
+  // Aseguramos que si un producto no tiene categoría (por datos viejos), aparezca en "General"
+const categories = [...new Set(items.map(i => i.category || 'General'))]
 
   const openNew = () => {
     setForm(BLANK_ITEM)
-    setEditing({ id: uid(), ...BLANK_ITEM })
+    setEditing({ id: generateUUID(), ...BLANK_ITEM })
     setIsNew(true)
     setImageError('')
   }
@@ -74,13 +77,19 @@ export function MenuManageSection({
     setImageError('')
   }
 
-  const save = () => {
+    const save = () => {
     if (!editing) return
     if (!form.name.trim()) return
 
+    // 👇 Si no hay categoría, le ponemos "General" por defecto
+    const finalForm = {
+      ...form,
+      category: form.category.trim() || 'General'
+    }
+
     const next = isNew
-      ? [...items, { ...editing, ...form }]
-      : items.map(i => (i.id === editing.id ? { ...i, ...form } : i))
+      ? [...items, { ...editing, ...finalForm }]
+      : items.map(i => (i.id === editing.id ? { ...i, ...finalForm } : i))
 
     onChange(next)
     cancel()
@@ -318,9 +327,10 @@ function ItemRow({
         {formatCurrency(item.price, currency, locale)}
       </span>
 
+            {/* Botón de Disponibilidad (Ojo) */}
       <button
         onClick={onToggle}
-        aria-label={item.available ? 'Marcar no disponible' : 'Marcar disponible'}
+        title={item.available ? 'Ocultar de la carta' : 'Mostrar en la carta'}
         style={{
           width: 28,
           height: 28,
@@ -331,12 +341,13 @@ function ItemRow({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
+          transition: 'background 150ms',
         }}
       >
         {item.available ? (
-          <IconCheck size={13} color="var(--green)" />
+          <IconEye size={15} color="var(--green)" />
         ) : (
-          <IconX size={13} color="var(--red)" />
+          <IconEyeOff size={15} color="var(--red)" />
         )}
       </button>
 
