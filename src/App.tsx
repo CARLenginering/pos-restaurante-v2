@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { LoginScreen } from '@/components'
+import type { UserRole } from '@/types'
 import developerLogo from '@/assets/developer-logo.png'
 import { printKitchenTicket, printCustomerBill } from '@/lib/printer'
 import { useSupabaseTables } from '@/hooks/useSupabaseTables'
@@ -40,6 +42,7 @@ import {
   PinDialog,
   Toaster,
   toast,
+  IconLogOut,
 } from '@/components'
 import { ConfiguracionSection } from '@/sections/Configuracion'
 import { MenuManageSection } from '@/sections/MenuManage'
@@ -56,8 +59,7 @@ const SECTION_PERMISSION: Record<Section, keyof Config['security'] | null> = {
   'Estadísticas': 'protectStats',
   'Configuración': 'protectSettings',
 }
-
-export default function App() {
+ export default function App() {
   const [config, setConfig] = usePersistedState<Config>('config', DEFAULT_CONFIG)
   const isPro = true
   const { menuItems, updateMenu: setMenuItems } = useSupabaseMenu(config.tenantId, isPro)
@@ -66,6 +68,35 @@ export default function App() {
   const { providers, updateProviders: setProviders } = useSupabaseProviders(config.tenantId, isPro)
 
   const [section, setSection] = useState<Section>('Principal')
+  
+  // 👇 1. ESTADO DEL ROL (Limpio y bien cerrado)
+  const [currentRole, setCurrentRole] = useState<UserRole | null>(() => {
+    const saved = localStorage.getItem('pos-restaurante:role')
+    return saved as UserRole | null
+  })
+
+  // 👇 2. FUNCIÓN DE LOGIN
+  const handleLogin = (role: UserRole) => {
+    localStorage.setItem('pos-restaurante:role', role)
+    setCurrentRole(role)
+  }
+    const handleLogout = () => {
+    localStorage.removeItem('pos-restaurante:role')
+    setCurrentRole(null)
+    // Opcional: recargar la página para limpiar todo el estado
+    window.location.reload() 
+  }
+
+  // 👇 3. LÓGICA DE PERMISOS
+  const allowedSections: Section[] = 
+    currentRole === 'waiter' 
+      ? ['Principal', 'Menú']
+      : currentRole === 'cashier'
+        ? ['Principal', 'Estadísticas','Egresos'] 
+      : currentRole === 'admin' 
+        ? ['Principal', 'Menú', 'Egresos', 'Estadísticas'] 
+        : ['Principal', 'Menú', 'Egresos', 'Estadísticas', 'Configuración'] // owner
+
   const [selectedId, setSelectedId] = useState<number>(1)
   const [registerMode, setRegisterMode] = useState(false)
   const [registerOrder, setRegisterOrder] = useState<OrderItem[]>([])
@@ -74,13 +105,13 @@ export default function App() {
   
   /** Si la app arranca bloqueada, no muestra nada hasta meter el PIN */
   const [appUnlocked, setAppUnlocked] = useState(!config.security.protectOnStart)
-
-  /** Sección pendiente de desbloquear (si la hay) */
   const [pendingSection, setPendingSection] = useState<Section | null>(null)
 
   const now = useClock()
   const locale = localeFromLanguage(config.language)
   const t = getTranslations(config.language)
+
+  // ... (el resto de tus useEffect y lógica sigue igual) ...
 
   /* ─── Migración y sincronización ──────────────────────────────────── */
   useEffect(() => {
@@ -476,6 +507,10 @@ const handleConfirmItemsPrinted = (itemIds: string[]) => {
   }
 
   const handleSectionChange = (next: Section) => {
+    if (!allowedSections.includes(next)) {
+    toast('No tienes permiso para acceder a esta sección', 'error')
+    return
+  }
     if (sectionNeedsPin(next)) {
       setPendingSection(next)
       return
@@ -491,7 +526,15 @@ const handleConfirmItemsPrinted = (itemIds: string[]) => {
   }
 
   /* ─── Render ──────────────────────────────────────────────────────── */
+  /* Pantalla de Login */
+  if (!currentRole) {
+    return <LoginScreen onLogin={handleLogin} businessName={config.businessName} />
+  }
 
+  /* Pantalla de bloqueo inicial (PIN) */
+  if (!appUnlocked) {
+    // ... el resto del código de bloqueo
+  }
   /* Pantalla de bloqueo inicial */
   if (!appUnlocked) {
     return (
@@ -544,6 +587,8 @@ const handleConfirmItemsPrinted = (itemIds: string[]) => {
         dateStr={formatDate(now, locale)}
         language={config.language}
         isPro={isPro} 
+        allowedSections={allowedSections}
+        onLogout={handleLogout}
       />
 
       {section === 'Principal' && (
@@ -568,6 +613,7 @@ const handleConfirmItemsPrinted = (itemIds: string[]) => {
           onConfirmItemsPrinted={handleConfirmItemsPrinted}
           onChangeNotes={changeNotes}
           onOpenDrawer={handleOpenDrawer}
+          currentRole={currentRole}
         />
       )}
 
@@ -656,6 +702,8 @@ function TopBar({
   dateStr,
   language,
   isPro,
+  allowedSections,
+  onLogout,
 }: {
   section: Section
   onSectionChange: (s: Section) => void
@@ -665,6 +713,8 @@ function TopBar({
   dateStr: string
   language: string
   isPro: boolean
+  allowedSections: Section[]
+  onLogout: () => void
 }) {
   const HEADER_H = 64 // altura del header
 
@@ -681,7 +731,7 @@ function TopBar({
         flexShrink: 0,
       }}
     >
-      <NavDropdown section={section} onChange={onSectionChange} language={language} />
+      <NavDropdown section={section} onChange={onSectionChange} language={language} allowedSections={allowedSections}/>
 
       {/* Centro: logo + nombre */}
       <div
@@ -769,7 +819,48 @@ function TopBar({
           flexShrink: 0,
         }}
       />
+            {/* 👇 BOTÓN DE CERRAR SESIÓN */}
+      <button
+        onClick={onLogout}
+        title="Cerrar sesión y cambiar de rol"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          background: 'rgba(255,255,255,0.06)',
+          border: '1px solid var(--topbar-divider)',
+          borderRadius: 6,
+          padding: '0 10px',
+          height: 32,
+          color: 'var(--topbar-text-dim)',
+          cursor: 'pointer',
+          fontFamily: 'inherit',
+          fontSize: 12,
+          fontWeight: 500,
+          transition: 'all 120ms',
+        }}
+        onMouseEnter={e => {
+          e.currentTarget.style.background = 'rgba(255,255,255,0.12)'
+          e.currentTarget.style.color = 'var(--topbar-text)'
+        }}
+        onMouseLeave={e => {
+          e.currentTarget.style.background = 'rgba(255,255,255,0.06)'
+          e.currentTarget.style.color = 'var(--topbar-text-dim)'
+        }}
+      >
+        <IconLogOut size={14} />
+        Salir
+      </button>
 
+       {/* Separador antes del sello */}
+      <div
+        style={{
+          width: 1,
+          height: 32,
+          background: 'var(--topbar-divider)',
+          flexShrink: 0,
+        }}
+      />
       {/* Sello de la empresa desarrolladora */}
       <div
         style={{

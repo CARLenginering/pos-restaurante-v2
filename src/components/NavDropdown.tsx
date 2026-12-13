@@ -25,10 +25,12 @@ export function NavDropdown({
   section,
   onChange,
   language,
+  allowedSections, // 👈 NUEVA PROP
 }: {
   section: Section
   onChange: (s: Section) => void
   language: string
+  allowedSections: Section[] // 👈 NUEVO TIPO
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -41,6 +43,9 @@ export function NavDropdown({
     document.addEventListener('mousedown', handleClick)
     return () => document.removeEventListener('mousedown', handleClick)
   }, [])
+
+  // 👇 Filtramos las secciones que el usuario tiene permitido ver
+  const visibleSections = SECTIONS.filter(s => allowedSections.includes(s))
 
   return (
     <div ref={ref} style={{ position: 'relative' }}>
@@ -107,7 +112,8 @@ export function NavDropdown({
             boxShadow: '0 4px 16px rgba(44,31,20,0.12)',
           }}
         >
-          {SECTIONS.map(s => {
+          {/* 👇 Usamos visibleSections en lugar de SECTIONS */}
+          {visibleSections.map(s => {
             const active = s === section
             return (
               <button

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Config, OrderItem, Table } from '@/types'
+import type { Config, OrderItem, Table, UserRole } from '@/types'
 import { STATUS_META, tableLabel } from '@/constants'
 import {
   formatCurrency,
@@ -42,7 +42,8 @@ interface PrincipalSectionProps {
   ) => void
   onConfirmItemsPrinted: (itemIds: string[]) => void
   onChangeNotes: (itemId: string, notes: string) => void
-  onOpenDrawer: () => void 
+  onOpenDrawer: () => void
+  currentRole: UserRole | null
 }
 
 export function PrincipalSection({
@@ -66,6 +67,7 @@ export function PrincipalSection({
   paid,
   onChangeNotes,
   onOpenDrawer,
+  currentRole,
 }: PrincipalSectionProps) {
   const selected = tables.find(tb => tb.id === selectedId) ?? null
   const cur = config.currency
@@ -110,9 +112,11 @@ export function PrincipalSection({
         onPrintCustomerBill={onPrintCustomerBill}
         onConfirmItemsPrinted={onConfirmItemsPrinted}
         onChangeNotes={onChangeNotes}
+        currentRole={currentRole}
       />
 
       <CashRail
+        currentRole={currentRole}
         config={config}
         locale={locale}
         target={target}
@@ -264,6 +268,7 @@ interface OrderCenterProps {
   ) => void
   onConfirmItemsPrinted: (itemIds: string[]) => void
   onChangeNotes: (itemId: string, notes: string) => void
+  currentRole: UserRole | null
 }
 
 function OrderCenter({
@@ -961,6 +966,7 @@ function CashRail({
   onPay,
   onPrintCustomerBill,
   onOpenDrawer,
+  currentRole,
 }: {
   config: Config
   locale: string
@@ -977,6 +983,7 @@ function CashRail({
     tipAmount?: number
   ) => void
   onOpenDrawer: () => void
+  currentRole: UserRole | null
 }) {
   const cur = config.currency
   const [tipEnabled, setTipEnabled] = useState(config.tipRate > 0)
@@ -1170,7 +1177,7 @@ function CashRail({
         </div>
       </div>
 
-      {/* FOOTER FIJO: Total y Botones de Pago (incluyendo No Sale) */}
+            {/* FOOTER FIJO: Total y Botones de Pago (incluyendo No Sale) */}
       <div
         style={{
           borderTop: '1px solid var(--border)',
@@ -1201,14 +1208,27 @@ function CashRail({
               {t.principal.paymentRegistered} — {formatCurrency(paid, cur, locale)}
             </span>
           </div>
+        ) : currentRole === 'waiter' ? (
+          <div
+            style={{
+              padding: '16px',
+              textAlign: 'center',
+              background: 'var(--bg)',
+              borderRadius: 6,
+              border: '1px dashed var(--border)',
+              color: 'var(--muted)',
+              fontSize: 13,
+            }}
+          >
+            Solo el cajero puede procesar el pago.
+          </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 2 }}>
               {t.principal.paymentMethod}
             </div>
+            
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-              
-              {/* Métodos de pago originales */}
               {config.paymentMethods.map(method => {
                 const enabled = activeOrder.length > 0
                 return (
@@ -1241,7 +1261,6 @@ function CashRail({
                 )
               })}
 
-              {/* Botón No Sale integrado */}
               <button
                 onClick={onOpenDrawer}
                 style={{
@@ -1263,7 +1282,6 @@ function CashRail({
               >
                 No Sale
               </button>
-
             </div>
           </div>
         )}

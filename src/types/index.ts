@@ -140,3 +140,5 @@ export type Section =
   | 'Estadísticas'
   | 'Menú'
   | 'Configuración'
+
+export type UserRole = 'owner' | 'admin' | 'waiter' | 'cashier'
